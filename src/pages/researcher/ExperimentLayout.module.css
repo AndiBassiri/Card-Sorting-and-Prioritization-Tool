@@ -1,0 +1,181 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--nav-height));
+}
+
+/* Sticky wrapper: header + tabs pin to viewport top while content scrolls */
+
+.stickyTop {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* Pull flush with the AppShell content padding on all sides */
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-6)) 0;
+  padding: 0 var(--space-6);
+  background: var(--color-bg);
+}
+
+/* Header */
+
+.header {
+  background: var(--color-bg);
+  padding: var(--space-5) 0 0;
+}
+
+.headerMain {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.headerInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-top: var(--space-1);
+}
+
+.editSettingsButton {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.editSettingsButton:hover {
+  background: var(--color-bg);
+  border-color: var(--color-border-strong);
+}
+
+.deleteExperimentButton {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--color-danger);
+  background: transparent;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast);
+}
+
+.deleteExperimentButton:hover {
+  background: var(--color-danger-muted);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.metaItem {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.metaDot {
+  color: var(--color-border-strong);
+}
+
+/* Status badge */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.badge_draft {
+  color: var(--color-status-draft-text);
+  background: var(--color-status-draft-bg);
+  border-color: var(--color-status-draft-border);
+}
+
+.badge_open {
+  color: var(--color-status-open-text);
+  background: var(--color-status-open-bg);
+  border-color: var(--color-status-open-border);
+}
+
+.badge_closed {
+  color: var(--color-status-closed-text);
+  background: var(--color-status-closed-bg);
+  border-color: var(--color-status-closed-border);
+}
+
+/* Tabs */
+
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.tab {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.tabActive {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+/* Content */
+
+.content {
+  flex: 1;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
+}

@@ -1,0 +1,208 @@
+.page {
+  max-width: 800px;
+}
+
+.notFound {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.backButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  margin-bottom: var(--space-5);
+  font-family: var(--font-sans);
+  display: block;
+}
+
+.backButton:hover { color: var(--color-accent); }
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+
+.subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  text-transform: capitalize;
+  flex-shrink: 0;
+}
+
+.status_pending {
+  color: var(--color-text-muted);
+  background: var(--color-status-draft-bg);
+  border-color: var(--color-status-draft-border);
+}
+
+.status_in_progress {
+  color: var(--color-warning);
+  background: var(--color-warning-muted);
+  border-color: var(--color-border);
+}
+
+.status_completed {
+  color: var(--color-success);
+  background: var(--color-success-muted);
+  border-color: var(--color-border);
+}
+
+/* Meta */
+
+.meta {
+  display: flex;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.metaRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metaRow dt {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text);
+}
+
+.metaRow dd {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Replay */
+
+.replay {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.zone {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.zoneUnassigned {
+  background: var(--color-surface);
+  border-style: dashed;
+}
+
+.zoneHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.zoneLabel {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+}
+
+.zoneCount {
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.emptyZone {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: center;
+  padding: var(--space-4) 0;
+}
+
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.cardUnassigned {
+  opacity: 0.6;
+}
+
+.cardRank {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  background: var(--color-accent-muted);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent);
+}
+
+.cardBody { flex: 1; min-width: 0; }
+
+.cardLabel {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.cardDesc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  margin-top: 2px;
+  line-height: var(--line-height-base);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

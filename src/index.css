@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Card Sorting & Prioritization Research App — Global Design Tokens & Base
+   ========================================================================== */
+
+/* Aliases mapping legacy project tokens to Astryx design system tokens.
+   CSS Modules throughout the app reference these names; this layer ensures
+   they resolve to the active Astryx theme values including light/dark mode. */
+:root {
+  /* Colour — mapped to Astryx semantic tokens */
+  --color-bg:              #ffffff;                         /* pure white; body/card backgrounds */
+  --color-surface:         #f5f6f8;                         /* very light off-white for subtle inset areas */
+  --color-surface-raised:  #ffffff;                         /* raised cards stay white */
+  --color-border:          var(--color-border-emphasized); /* was --color-border; bumped for contrast */
+  --color-border-strong:   var(--color-border-emphasized);
+  --color-text:            var(--color-text-primary);
+  --color-text-muted:      var(--color-text-primary);     /* was --color-text-secondary; use primary for readable body copy */
+  --color-text-subtle:     var(--color-text-secondary);   /* was --color-text-disabled; one step up for de-emphasised text */
+  --color-accent:          var(--color-accent);
+  --color-accent-hover:    var(--color-accent);
+  --color-accent-muted:    var(--color-accent-muted);
+  --color-accent-border:   var(--color-border-blue);
+  --color-secondary:       var(--color-icon-purple);
+  --color-secondary-muted: var(--color-background-purple);
+  --color-secondary-border:var(--color-border-purple);
+  --color-danger:          var(--color-error);
+  --color-danger-muted:    var(--color-error-muted);
+  --color-danger-border:   var(--color-border-red);
+  --color-success:         var(--color-success);
+  --color-success-muted:   var(--color-success-muted);
+  --color-warning:         var(--color-warning);
+  --color-warning-muted:   var(--color-warning-muted);
+
+  /* Status colours — use icon-level tokens (higher contrast than background-* text tokens) */
+  --color-status-draft-text:   var(--color-text-primary);
+  --color-status-draft-bg:     var(--color-background-gray);
+  --color-status-draft-border: var(--color-border-gray);
+  --color-status-open-text:    var(--color-icon-blue);
+  --color-status-open-bg:      var(--color-background-blue);
+  --color-status-open-border:  var(--color-border-blue);
+  --color-status-closed-text:  var(--color-icon-purple);
+  --color-status-closed-bg:    var(--color-background-purple);
+  --color-status-closed-border:var(--color-border-purple);
+
+  /* Typography — mapped to Astryx font tokens */
+  --font-sans:           var(--font-family-body);
+  --font-mono:           var(--font-family-code);
+  --font-size-xs:        var(--font-size-xs);
+  --font-size-sm:        var(--font-size-sm);
+  --font-size-base:      var(--font-size-base);
+  --font-size-md:        var(--font-size-base);
+  --font-size-lg:        var(--font-size-lg);
+  --font-size-xl:        var(--font-size-xl);
+  --font-size-2xl:       var(--font-size-2xl);
+  --font-size-3xl:       var(--font-size-3xl);
+  --line-height-tight:   1.3;
+  --line-height-base:    1.6;
+  --line-height-relaxed: 1.75;
+
+  /* Spacing — mapped to Astryx spacing tokens */
+  --space-1:  var(--spacing-1);
+  --space-2:  var(--spacing-2);
+  --space-3:  var(--spacing-3);
+  --space-4:  var(--spacing-4);
+  --space-5:  var(--spacing-5);
+  --space-6:  var(--spacing-6);
+  --space-8:  var(--spacing-8);
+  --space-10: var(--spacing-10);
+  --space-12: var(--spacing-12);
+  --space-16: 64px; /* no --spacing-16 in Astryx; kept as literal */
+
+  /* Radius — mapped to Astryx radius tokens */
+  --radius-sm:   var(--radius-inner);
+  --radius-md:   var(--radius-element);
+  --radius-lg:   var(--radius-element);
+  --radius-xl:   var(--radius-container);
+  --radius-full: var(--radius-full);
+
+  /* Shadow — mapped to Astryx shadow tokens */
+  --shadow-sm: var(--shadow-low);
+  --shadow-md: var(--shadow-med);
+  --shadow-lg: var(--shadow-high);
+
+  /* Layout */
+  --max-width-content: 1100px;
+  --max-width-form: 720px;
+  --nav-height: 56px;
+
+  /* Transitions — mapped to Astryx duration tokens */
+  --transition-fast: var(--duration-fast) ease;
+  --transition-base: var(--duration-fast-max) ease;
+}
+
+/* ==========================================================================
+   Reset & Base
+   ========================================================================== */
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+html {
+  font-size: var(--font-size-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   Typography
+   ========================================================================== */
+
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+h1 { font-size: var(--font-size-3xl); }
+h2 { font-size: var(--font-size-2xl); }
+h3 { font-size: var(--font-size-xl); }
+h4 { font-size: var(--font-size-lg); }
+
+p {
+  margin: 0;
+  line-height: var(--line-height-base);
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 1px 5px;
+}
+
+/* ==========================================================================
+   Focus visible — accessible keyboard focus ring
+   ========================================================================== */
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Utility classes
+   ========================================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ghost drag element — injected into document.body during drags */
+.cardsorting-ghost {
+  position: fixed;
+  width: 200px;
+  background: #ffffff;
+  border: 2px solid #3b82d4;
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 9999;
+  transform: rotate(1.5deg) scale(1.04);
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+}

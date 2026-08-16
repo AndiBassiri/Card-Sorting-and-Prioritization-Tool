@@ -1,0 +1,148 @@
+.page {}
+
+.pageHeader {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.pageTitle {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+}
+
+.count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.empty {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  padding: var(--space-10) var(--space-6);
+  text-align: center;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg);
+}
+
+.tableWrapper {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.th {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.thActions {
+  width: 60px;
+}
+
+.tdActions {
+  text-align: right;
+  padding-right: var(--space-3);
+}
+
+.deleteRowButton {
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-fast), color var(--transition-fast),
+    background var(--transition-fast), border-color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.row:hover .deleteRowButton,
+.deleteRowButton:focus-visible {
+  opacity: 1;
+}
+
+.deleteRowButton:hover {
+  color: var(--color-danger);
+  background: var(--color-danger-muted);
+  border-color: var(--color-danger-border);
+}
+
+.row {
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.row:hover {
+  background: var(--color-surface);
+}
+
+.row:not(:last-child) .td {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.td {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.tdMuted {
+  color: var(--color-text-muted);
+}
+
+.email {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+/* Status badges */
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  text-transform: capitalize;
+}
+
+.status_pending {
+  color: var(--color-text-muted);
+  background: var(--color-status-draft-bg);
+  border-color: var(--color-status-draft-border);
+}
+
+.status_in_progress {
+  color: var(--color-warning);
+  background: var(--color-warning-muted);
+  border-color: var(--color-border);
+}
+
+.status_completed {
+  color: var(--color-success);
+  background: var(--color-success-muted);
+  border-color: var(--color-border);
+}
