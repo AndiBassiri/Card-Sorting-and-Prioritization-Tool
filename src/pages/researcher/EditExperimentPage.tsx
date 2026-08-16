@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { v4 as uuidv4 } from 'uuid'
 import { storage } from '@/lib/storage'
 import { useExperiment, useCards, useContainers, useSessions } from '@/hooks/useStorage'
-import type { Container, ExerciseType } from '@/lib/models'
+import type { CanvasConfig, CanvasSubtype, Container, ExerciseType } from '@/lib/models'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -123,14 +123,21 @@ export default function EditExperimentPage() {
   const { containers: existingContainers, refresh: refreshContainers } = useContainers(experimentId)
   const { sessions } = useSessions(experimentId)
 
-  const completedSessionCount = sessions.filter(s => s.status === 'completed').length
-  const hasCompletedSessions = completedSessionCount > 0
+  const responseCount = sessions.length
+  const hasResponses = responseCount > 0
 
   // Basic info — pre-populated from experiment
   const [name, setName] = useState(() => experiment?.name ?? '')
   const [description, setDescription] = useState(() => experiment?.description ?? '')
   const [instructions, setInstructions] = useState(() => experiment?.participant_instructions ?? '')
   const [exerciseType, setExerciseType] = useState<ExerciseType>(() => experiment?.exercise_type ?? 'container')
+  const [canvasSubtype, setCanvasSubtype] = useState<CanvasSubtype>('axis_map')
+  const [xMinLabel, setXMinLabel] = useState('Low')
+  const [xMaxLabel, setXMaxLabel] = useState('High')
+  const [yMinLabel, setYMinLabel] = useState('Less important')
+  const [yMaxLabel, setYMaxLabel] = useState('More important')
+  const [affinityOrientation, setAffinityOrientation] = useState<'vertical' | 'horizontal'>('vertical')
+  const [affinityLabels, setAffinityLabels] = useState<[string, string, string]>(['', '', ''])
 
   // Containers — pre-populated
   const [containers, setContainers] = useState<DraftContainer[]>(() =>
@@ -153,6 +160,41 @@ export default function EditExperimentPage() {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+
+  const hydratedExperimentId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!experiment || hydratedExperimentId.current === experiment.id) return
+    hydratedExperimentId.current = experiment.id
+    setName(experiment.name)
+    setDescription(experiment.description ?? '')
+    setInstructions(experiment.participant_instructions ?? '')
+    setExerciseType(experiment.exercise_type)
+    if (experiment.canvas_config?.subtype === 'axis_map') {
+      setCanvasSubtype('axis_map')
+      setXMinLabel(experiment.canvas_config.x_min_label)
+      setXMaxLabel(experiment.canvas_config.x_max_label)
+      setYMinLabel(experiment.canvas_config.y_min_label)
+      setYMaxLabel(experiment.canvas_config.y_max_label)
+    } else if (experiment.canvas_config?.subtype === 'affinity_map') {
+      setCanvasSubtype('affinity_map')
+      setAffinityOrientation(experiment.canvas_config.orientation)
+      setAffinityLabels(experiment.canvas_config.section_labels ?? ['', '', ''])
+    }
+  }, [experiment])
+
+  const hydratedContainersFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!experimentId || hydratedContainersFor.current === experimentId || existingContainers.length === 0) return
+    hydratedContainersFor.current = experimentId
+    setContainers([...existingContainers].sort((a, b) => a.order - b.order).map(container => ({
+      tempId: container.id,
+      persistedId: container.id,
+      label: container.label,
+      description: container.description ?? '',
+      max_cards: container.max_cards != null ? String(container.max_cards) : '',
+      weight: String(container.weight),
+    })))
+  }, [experimentId, existingContainers])
 
   if (!experiment) return null
 
@@ -188,6 +230,47 @@ export default function EditExperimentPage() {
     return null
   }
 
+  function buildCanvasConfig(): CanvasConfig | null {
+    if (exerciseType !== 'free_canvas') return null
+    if (canvasSubtype === 'axis_map') {
+      return {
+        subtype: 'axis_map',
+        x_min_label: xMinLabel.trim() || 'Low',
+        x_max_label: xMaxLabel.trim() || 'High',
+        y_min_label: yMinLabel.trim() || 'Less important',
+        y_max_label: yMaxLabel.trim() || 'More important',
+      }
+    }
+    return {
+      subtype: 'affinity_map',
+      orientation: affinityOrientation,
+      section_labels: affinityLabels.some(label => label.trim())
+        ? affinityLabels.map(label => label.trim()) as [string, string, string]
+        : null,
+    }
+  }
+
+  function isStructuralChange(): boolean {
+    if (!experiment) return false
+    if (experiment.exercise_type !== exerciseType) return true
+    if (JSON.stringify(experiment.canvas_config) !== JSON.stringify(buildCanvasConfig())) return true
+    const before = [...existingContainers].sort((a, b) => a.order - b.order).map(container => ({
+      id: container.id,
+      label: container.label,
+      description: container.description ?? '',
+      max_cards: container.max_cards == null ? '' : String(container.max_cards),
+      weight: String(container.weight),
+    }))
+    const after = containers.map(container => ({
+      id: container.persistedId,
+      label: container.label.trim(),
+      description: container.description.trim(),
+      max_cards: container.max_cards,
+      weight: container.weight || '1',
+    }))
+    return JSON.stringify(before) !== JSON.stringify(after)
+  }
+
   // ---- Submit flow -------------------------------------------------------
 
   function handleSubmitClick(e: FormEvent) {
@@ -196,57 +279,63 @@ export default function EditExperimentPage() {
     if (err) { setFormError(err); return }
     setFormError(null)
 
-    if (hasCompletedSessions) {
-      // Warn before overwriting results
+    const structuralChange = isStructuralChange()
+    if (hasResponses && structuralChange) {
       setPendingSubmit(true)
       setShowConfirm(true)
     } else {
-      void doSave()
+      void doSave(false, structuralChange)
     }
   }
 
-  async function doSave() {
+  async function doSave(resetResponses: boolean, structuralChange: boolean) {
     setSubmitting(true)
     setShowConfirm(false)
     const now = new Date().toISOString()
 
-    // Update experiment metadata
-    storage.saveExperiment({
-      ...experiment!,
-      name: name.trim(),
-      description: description.trim() || null,
-      participant_instructions: instructions.trim() || null,
-      exercise_type: exerciseType,
-      updated_at: now,
-    })
-
-    // Replace containers entirely for container mode
-    if (exerciseType === 'container') {
-      // Delete all existing containers first
-      for (const c of existingContainers) {
-        storage.deleteContainer(c.id)
+    try {
+      if (resetResponses) {
+        await storage.resetResponsesForExperiment(experiment!.id)
       }
-      // Re-save with new order and values
-      const newContainers: Container[] = containers.map((c, idx) => ({
-        id: c.persistedId ?? uuidv4(),
-        experiment_id: experiment!.id,
-        label: c.label.trim(),
-        description: c.description.trim() || null,
-        max_cards: c.max_cards !== '' ? parseInt(c.max_cards, 10) : null,
-        weight: c.weight !== '' ? parseFloat(c.weight) : 1,
-        order: idx,
-        created_at: now,
-      }))
-      storage.saveContainers(newContainers)
-    }
 
-    refreshExp()
-    refreshContainers()
-    setSubmitting(false)
-    setPendingSubmit(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-    navigate(`/experiments/${experiment!.id}/overview`)
+      await storage.saveExperiment({
+        ...experiment!,
+        name: name.trim(),
+        description: description.trim() || null,
+        participant_instructions: instructions.trim() || null,
+        exercise_type: exerciseType,
+        canvas_config: buildCanvasConfig(),
+        updated_at: now,
+      })
+
+      if (structuralChange) {
+        await Promise.all(existingContainers.map(container => storage.deleteContainer(container.id)))
+      }
+      if (structuralChange && exerciseType === 'container') {
+        const newContainers: Container[] = containers.map((container, index) => ({
+          id: container.persistedId ?? uuidv4(),
+          experiment_id: experiment!.id,
+          label: container.label.trim(),
+          description: container.description.trim() || null,
+          max_cards: container.max_cards !== '' ? parseInt(container.max_cards, 10) : null,
+          weight: container.weight !== '' ? parseFloat(container.weight) : 1,
+          order: index,
+          created_at: now,
+        }))
+        await storage.saveContainers(newContainers)
+      }
+
+      await refreshExp()
+      await refreshContainers()
+      setPendingSubmit(false)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+      navigate(`/experiments/${experiment!.id}/overview`)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Unable to save these settings.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   // ---- Render ------------------------------------------------------------
@@ -262,11 +351,10 @@ export default function EditExperimentPage() {
         <h1 className={styles.pageTitle}>Edit settings</h1>
       </div>
 
-      {hasCompletedSessions && (
+      {hasResponses && (
         <div className={styles.warningBanner}>
-          <strong>{completedSessionCount} completed {completedSessionCount === 1 ? 'session' : 'sessions'}</strong> already recorded.
-          Changing containers or exercise type may affect how existing results are interpreted.
-          You will be asked to confirm before saving.
+          <strong>{responseCount} {responseCount === 1 ? 'response' : 'responses'}</strong> already recorded.
+          Structural changes require deleting all responses before the new structure is applied.
         </div>
       )}
 
@@ -298,6 +386,41 @@ export default function EditExperimentPage() {
             width="100%"
           />
         </section>
+
+        {exerciseType === 'free_canvas' && (
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Canvas template</h2>
+            <RadioList label="Canvas template" isLabelHidden value={canvasSubtype} onChange={value => setCanvasSubtype(value as CanvasSubtype)}>
+              <RadioListItem value="axis_map" label="Axis map" description="Arrange cards along two labeled axes." />
+              <RadioListItem value="affinity_map" label="Three-section affinity map" description="Arrange cards freely with three visual guide sections." />
+            </RadioList>
+            {canvasSubtype === 'axis_map' ? (
+              <div className={styles.containerList}>
+                <TextInput label="Horizontal axis — left" value={xMinLabel} onChange={setXMinLabel} width="100%" />
+                <TextInput label="Horizontal axis — right" value={xMaxLabel} onChange={setXMaxLabel} width="100%" />
+                <TextInput label="Vertical axis — bottom" value={yMinLabel} onChange={setYMinLabel} width="100%" />
+                <TextInput label="Vertical axis — top" value={yMaxLabel} onChange={setYMaxLabel} width="100%" />
+              </div>
+            ) : (
+              <div className={styles.containerList}>
+                <RadioList label="Guide orientation" value={affinityOrientation} onChange={value => setAffinityOrientation(value as 'vertical' | 'horizontal')}>
+                  <RadioListItem value="vertical" label="Vertical sections" />
+                  <RadioListItem value="horizontal" label="Horizontal sections" />
+                </RadioList>
+                {affinityLabels.map((label, index) => (
+                  <TextInput
+                    key={index}
+                    label={`Section ${index + 1} label`}
+                    value={label}
+                    onChange={value => setAffinityLabels(current => current.map((item, itemIndex) => itemIndex === index ? value : item) as [string, string, string])}
+                    isOptional
+                    width="100%"
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Exercise type */}
         <section className={styles.section}>
@@ -372,12 +495,12 @@ export default function EditExperimentPage() {
         <AlertDialog
           isOpen
           onOpenChange={open => { if (!open) { setShowConfirm(false); setPendingSubmit(false) } }}
-          title="Save changes?"
-          description={`This experiment has ${completedSessionCount} completed ${completedSessionCount === 1 ? 'session' : 'sessions'}. Changing containers or the exercise type won't delete existing data, but the results view may show containers that no longer exist.`}
-          actionLabel="Yes, save changes"
+          title="Reset responses and save?"
+          description={`This structural change will permanently delete all ${responseCount} recorded ${responseCount === 1 ? 'response' : 'responses'} before applying the new experiment structure. This cannot be undone.`}
+          actionLabel="Reset responses and save"
           cancelLabel="Cancel"
-          onAction={() => void doSave()}
-          actionVariant="primary"
+          onAction={() => void doSave(true, true)}
+          actionVariant="destructive"
         />
       )}
     </div>

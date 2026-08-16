@@ -10,6 +10,27 @@
 /** The type of sorting exercise for an experiment. */
 export type ExerciseType = 'container' | 'free_canvas'
 
+/** The visual/research template used by a free-canvas experiment. */
+export type CanvasSubtype = 'axis_map' | 'affinity_map'
+
+/** Researcher-defined endpoint labels for a two-axis map. */
+export interface AxisMapConfig {
+  subtype: 'axis_map'
+  x_min_label: string
+  x_max_label: string
+  y_min_label: string
+  y_max_label: string
+}
+
+/** Visual-only guides for a three-section affinity map. */
+export interface AffinityMapConfig {
+  subtype: 'affinity_map'
+  orientation: 'vertical' | 'horizontal'
+  section_labels: [string, string, string] | null
+}
+
+export type CanvasConfig = AxisMapConfig | AffinityMapConfig
+
 /**
  * Lifecycle status of an experiment.
  * - `draft`  — being set up; not yet visible to participants
@@ -45,6 +66,8 @@ export interface Experiment {
   participant_instructions: string | null
   /** Which exercise type this experiment uses */
   exercise_type: ExerciseType
+  /** Required for free-canvas experiments and null for container experiments. */
+  canvas_config: CanvasConfig | null
   /**
    * Lifecycle status.
    * - Researcher opens the experiment when ready to collect data.
@@ -211,6 +234,9 @@ export interface Placement {
    * `null` when `container_id` is null.
    */
   rank: number | null
+  /** Normalized card-center coordinates for free-canvas placements. */
+  x: number | null
+  y: number | null
   /** ISO-8601 — updated on each autosave */
   updated_at: string
 }

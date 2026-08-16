@@ -1,8 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { v4 as uuidv4 } from 'uuid'
-import { storage } from '@/lib/storage'
-import type { Card, Container, Session, Placement } from '@/lib/models'
+import type { Card, Container, Placement } from '@/lib/models'
 import styles from './ContainerExercise.module.css'
 
 // ---------------------------------------------------------------------------
@@ -12,12 +10,18 @@ import styles from './ContainerExercise.module.css'
 /** Which container a card is in (null = back in the left list) */
 type PlacementMap = Map<string, { containerId: string; rank: number }>
 
+export interface ContainerPlacementDraft {
+  card_id: string
+  container_id: string | null
+  rank: number | null
+}
+
 interface ContainerExerciseProps {
-  session: Session
   cards: Card[]
   containers: Container[]
-  /** Called when all containers are full and there is a next set to advance to */
-  onSetComplete?: () => void
+  initialPlacements: Placement[]
+  onSave: (placements: ContainerPlacementDraft[]) => void | Promise<void>
+  onSetComplete: (placements: ContainerPlacementDraft[]) => void | Promise<void>
 }
 
 // ---------------------------------------------------------------------------
@@ -55,9 +59,10 @@ interface DragInfo {
 // ---------------------------------------------------------------------------
 
 export default function ContainerExercise({
-  session,
   cards,
   containers,
+  initialPlacements,
+  onSave,
   onSetComplete,
 }: ContainerExerciseProps) {
   const sortedContainers = [...containers].sort((a, b) => a.order - b.order)
@@ -67,7 +72,7 @@ export default function ContainerExercise({
   // Filter to only the cards passed in so prior-set placements don't bleed through.
   const cardIdSet = new Set(cards.map(c => c.id))
   const [placements, setPlacements] = useState<PlacementMap>(() => {
-    const existing = storage.getPlacements(session.id).filter(p => cardIdSet.has(p.card_id))
+    const existing = initialPlacements.filter(p => cardIdSet.has(p.card_id))
     return buildPlacementMap(existing)
   })
 
@@ -75,6 +80,8 @@ export default function ContainerExercise({
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null)
   // Which container is the drag hovering over
   const [hoverContainerId, setHoverContainerId] = useState<string | null>(null)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [isCompleting, setIsCompleting] = useState(false)
 
   const dragRef = useRef<DragInfo | null>(null)
   const containerRefs = useRef<Map<string, HTMLElement>>(new Map())
@@ -100,54 +107,64 @@ export default function ContainerExercise({
     return placed.sort((a, b) => a.rank - b.rank).map(p => p.card)
   }
 
-  /** True when every container with a max_cards limit is exactly full */
-  const allContainersFull = sortedContainers.every(c => {
-    if (c.max_cards == null) return false // unlimited containers don't count toward "done"
-    return getContainerCards(c.id).length >= c.max_cards
-  })
-
-  // ---- Auto-complete when all containers full ----------------------------
-  const completedRef = useRef(false)
-  useEffect(() => {
-    if (allContainersFull && !completedRef.current) {
-      completedRef.current = true
-      // Flush save
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-      persistPlacements(placements)
-      if (!onSetComplete) {
-        // Single-set / no-sets path: mark session completed as before
-        const now = new Date().toISOString()
-        storage.updateSessionStatus(session.id, 'completed', { completed_at: now })
-      }
-      // If onSetComplete is provided, the parent handles completion/advancement
-    }
-  }, [allContainersFull]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Capacity is a maximum; completion means every active-set card is placed. */
+  const allCardsPlaced = cards.length > 0 && placements.size === cards.length
 
   // ---- Autosave ----------------------------------------------------------
   const persistPlacements = useCallback(
-    (map: PlacementMap) => {
-      const now = new Date().toISOString()
-      // Save all cards — placed ones get containerId+rank, unplaced get null
-      for (const card of cards) {
+    async (map: PlacementMap) => {
+      const drafts = cards.map(card => {
         const info = map.get(card.id)
-        const existing = storage.getPlacements(session.id).find(p => p.card_id === card.id)
-        storage.savePlacement({
-          id: existing?.id ?? uuidv4(),
-          session_id: session.id,
+        return {
           card_id: card.id,
           container_id: info?.containerId ?? null,
           rank: info?.rank ?? null,
-          updated_at: now,
-        })
+        }
+      })
+      setSaveStatus('saving')
+      try {
+        await onSave(drafts)
+        setSaveStatus('saved')
+      } catch (error) {
+        setSaveStatus('error')
+        throw error
       }
     },
-    [session.id, cards]
+    [cards, onSave]
   )
+
+  function createDrafts(map: PlacementMap): ContainerPlacementDraft[] {
+    return cards.map(card => {
+      const info = map.get(card.id)
+      return {
+        card_id: card.id,
+        container_id: info?.containerId ?? null,
+        rank: info?.rank ?? null,
+      }
+    })
+  }
+
+  async function completeSet() {
+    if (!allCardsPlaced) return
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    const drafts = createDrafts(placements)
+    setIsCompleting(true)
+    setSaveStatus('saving')
+    try {
+      await onSave(drafts)
+      await onSetComplete(drafts)
+      setSaveStatus('saved')
+    } catch {
+      setSaveStatus('error')
+    } finally {
+      setIsCompleting(false)
+    }
+  }
 
   const scheduleSave = useCallback(
     (map: PlacementMap) => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
-      debounceRef.current = setTimeout(() => persistPlacements(map), 600)
+      debounceRef.current = setTimeout(() => { void persistPlacements(map).catch(() => undefined) }, 600)
     },
     [persistPlacements]
   )
@@ -295,12 +312,15 @@ export default function ContainerExercise({
   return (
     <div className={styles.exercise}>
       {/* Status banner — shown when all containers are full */}
-      {allContainersFull && (
+      {allCardsPlaced && (
         <div className={styles.doneBanner} role="status">
-          <span>✓ All sections are full — your responses have been saved. Well done!</span>
-          {onSetComplete && (
-            <Button label="Next set →" variant="primary" size="sm" onClick={onSetComplete} />
-          )}
+          <span>✓ All cards are placed. Continue when you are ready.</span>
+          <Button label="Continue →" variant="primary" size="sm" onClick={completeSet} isLoading={isCompleting} isDisabled={isCompleting} />
+        </div>
+      )}
+      {saveStatus === 'error' && (
+        <div className={styles.doneBanner} role="alert">
+          Your changes could not be saved. Check your connection and try again.
         </div>
       )}
 

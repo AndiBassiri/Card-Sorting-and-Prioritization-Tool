@@ -1,0 +1,29 @@
+.canvas {
+  position: relative;
+  width: 100%;
+  height: min(70vh, calc(var(--spacing-12) * 10));
+  min-height: calc(var(--spacing-12) * 7);
+  overflow: hidden;
+  background: var(--color-background-card);
+  border-radius: var(--radius-container);
+  isolation: isolate;
+}
+
+.card {
+  position: absolute;
+  inset-inline-start: var(--replay-x);
+  inset-block-start: var(--replay-y);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing-12) * 3);
+  min-height: var(--spacing-10);
+  padding: var(--spacing-2) var(--spacing-3);
+  color: var(--color-text-primary);
+  background: var(--color-background-card);
+  border: var(--border-width) solid var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+  box-shadow: var(--shadow-low);
+  text-align: center;
+}

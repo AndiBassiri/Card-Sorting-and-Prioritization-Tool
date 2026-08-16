@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { useParams } from 'react-router-dom'
-import { useExperiment, useCards, useCardSets, useContainers, useSessions } from '@/hooks/useStorage'
-import { storage } from '@/lib/storage'
+import { useExperiment, useCards, useCardSets, useContainers, useSessions, usePlacementsForSessions } from '@/hooks/useStorage'
 import {
   aggregateResults,
   sortAggregates,
@@ -10,6 +9,7 @@ import {
   type SortKey,
 } from '@/lib/utils/aggregateResults'
 import styles from './ExperimentResultsPage.module.css'
+import FreeCanvasResults from './FreeCanvasResults'
 
 // ---------------------------------------------------------------------------
 // Sort column state
@@ -165,6 +165,11 @@ export default function ExperimentResultsPage() {
   const { cardSets } = useCardSets(experimentId)
   const { containers } = useContainers(experimentId)
   const { sessions } = useSessions(experimentId)
+  const completedSessionIds = useMemo(
+    () => sessions.filter(session => session.status === 'completed').map(session => session.id),
+    [sessions],
+  )
+  const { placements: allPlacements } = usePlacementsForSessions(completedSessionIds)
 
   const [sortCol, setSortCol] = useState<SortCol>('consensus')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
@@ -183,14 +188,18 @@ export default function ExperimentResultsPage() {
 
   const filteredContainers = containers
 
-  const allPlacements = useMemo(() => {
-    const completed = sessions.filter(s => s.status === 'completed')
-    return completed.flatMap(s => storage.getPlacements(s.id))
-  }, [sessions])
-
   const results = useMemo(
     () => aggregateResults(sessions, allPlacements, filteredContainers, filteredCards),
     [sessions, allPlacements, filteredContainers, filteredCards]
+  )
+  const canvasResponses = useMemo(
+    () => sessions
+      .filter(session => session.status === 'completed')
+      .map(session => ({
+        sessionId: session.id,
+        placements: allPlacements.filter(placement => placement.session_id === session.id),
+      })),
+    [sessions, allPlacements],
   )
 
   const sortedSortedContainers = useMemo(
@@ -240,7 +249,7 @@ export default function ExperimentResultsPage() {
         </div>
       </div>
 
-      {hasSets && (
+      {hasSets && isContainerMode && (
         <div className={styles.setTabBar}>
           <button
             type="button"
@@ -267,9 +276,12 @@ export default function ExperimentResultsPage() {
           <p>Share the participant link to start collecting responses. Results will appear here once sessions are completed.</p>
         </div>
       ) : !isContainerMode ? (
-        <div className={styles.empty}>
-          <p>Aggregate analysis for free canvas mode is coming soon.</p>
-        </div>
+        <FreeCanvasResults
+          experiment={experiment}
+          cards={cards}
+          cardSets={cardSets}
+          responses={canvasResponses}
+        />
       ) : (
         <>
           {/* Filter control */}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { v4 as uuidv4 } from 'uuid'
 import { storage } from '@/lib/storage'
 import { validateCardImport, type RawCard } from '@/lib/utils/validateCardImport'
-import type { Container, ExerciseType } from '@/lib/models'
+import type { CanvasConfig, CanvasSubtype, Container, ExerciseType } from '@/lib/models'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -181,6 +181,13 @@ export default function CreateExperimentPage() {
   const [description, setDescription] = useState('')
   const [instructions, setInstructions] = useState('')
   const [exerciseType, setExerciseType] = useState<ExerciseType>('container')
+  const [canvasSubtype, setCanvasSubtype] = useState<CanvasSubtype>('axis_map')
+  const [xMinLabel, setXMinLabel] = useState('Low')
+  const [xMaxLabel, setXMaxLabel] = useState('High')
+  const [yMinLabel, setYMinLabel] = useState('Less important')
+  const [yMaxLabel, setYMaxLabel] = useState('More important')
+  const [affinityOrientation, setAffinityOrientation] = useState<'vertical' | 'horizontal'>('vertical')
+  const [affinityLabels, setAffinityLabels] = useState<[string, string, string]>(['', '', ''])
 
   // Containers
   const [containers, setContainers] = useState<DraftContainer[]>([
@@ -288,17 +295,36 @@ export default function CreateExperimentPage() {
     const now = new Date().toISOString()
     const experimentId = uuidv4()
 
-    // Save experiment
-    storage.saveExperiment({
-      id: experimentId,
-      name: name.trim(),
-      description: description.trim() || null,
-      participant_instructions: instructions.trim() || null,
-      exercise_type: exerciseType,
-      status: asDraft ? 'draft' : 'draft', // always starts as draft; researcher opens it from Overview
-      created_at: now,
-      updated_at: now,
-    })
+    const canvasConfig: CanvasConfig | null = exerciseType === 'free_canvas'
+      ? canvasSubtype === 'axis_map'
+        ? {
+            subtype: 'axis_map',
+            x_min_label: xMinLabel.trim() || 'Low',
+            x_max_label: xMaxLabel.trim() || 'High',
+            y_min_label: yMinLabel.trim() || 'Less important',
+            y_max_label: yMaxLabel.trim() || 'More important',
+          }
+        : {
+            subtype: 'affinity_map',
+            orientation: affinityOrientation,
+            section_labels: affinityLabels.some(label => label.trim())
+              ? affinityLabels.map(label => label.trim()) as [string, string, string]
+              : null,
+          }
+      : null
+
+    try {
+      await storage.saveExperiment({
+        id: experimentId,
+        name: name.trim(),
+        description: description.trim() || null,
+        participant_instructions: instructions.trim() || null,
+        exercise_type: exerciseType,
+        canvas_config: canvasConfig,
+        status: asDraft ? 'draft' : 'draft',
+        created_at: now,
+        updated_at: now,
+      })
 
     // Save cards
     const cardEntities = importedCards.map((raw, idx) => ({
@@ -311,7 +337,7 @@ export default function CreateExperimentPage() {
       order: idx,
       created_at: now,
     }))
-    storage.saveCards(cardEntities)
+      await storage.saveCards(cardEntities)
 
     // Save containers (container mode only)
     if (exerciseType === 'container') {
@@ -325,11 +351,14 @@ export default function CreateExperimentPage() {
         order: idx,
         created_at: now,
       }))
-      storage.saveContainers(containerEntities)
+        await storage.saveContainers(containerEntities)
+      }
+      navigate(`/experiments/${experimentId}/overview`)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Unable to create the experiment.')
+    } finally {
+      setSubmitting(false)
     }
-
-    setSubmitting(false)
-    navigate(`/experiments/${experimentId}/overview`)
   }
 
   // ---- Render ------------------------------------------------------------
@@ -408,6 +437,50 @@ export default function CreateExperimentPage() {
             />
           </RadioList>
         </section>
+
+        {exerciseType === 'free_canvas' && (
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Canvas template</h2>
+            <RadioList
+              label="Canvas template"
+              isLabelHidden
+              value={canvasSubtype}
+              onChange={value => setCanvasSubtype(value as CanvasSubtype)}
+            >
+              <RadioListItem value="axis_map" label="Axis map" description="Arrange cards along two labeled axes." />
+              <RadioListItem value="affinity_map" label="Three-section affinity map" description="Arrange cards freely with three visual guide sections." />
+            </RadioList>
+            {canvasSubtype === 'axis_map' ? (
+              <div className={styles.containerList}>
+                <TextInput label="Horizontal axis — left" value={xMinLabel} onChange={setXMinLabel} width="100%" />
+                <TextInput label="Horizontal axis — right" value={xMaxLabel} onChange={setXMaxLabel} width="100%" />
+                <TextInput label="Vertical axis — bottom" value={yMinLabel} onChange={setYMinLabel} width="100%" />
+                <TextInput label="Vertical axis — top" value={yMaxLabel} onChange={setYMaxLabel} width="100%" />
+              </div>
+            ) : (
+              <div className={styles.containerList}>
+                <RadioList
+                  label="Guide orientation"
+                  value={affinityOrientation}
+                  onChange={value => setAffinityOrientation(value as 'vertical' | 'horizontal')}
+                >
+                  <RadioListItem value="vertical" label="Vertical sections" />
+                  <RadioListItem value="horizontal" label="Horizontal sections" />
+                </RadioList>
+                {affinityLabels.map((label, index) => (
+                  <TextInput
+                    key={index}
+                    label={`Section ${index + 1} label`}
+                    value={label}
+                    onChange={value => setAffinityLabels(current => current.map((item, itemIndex) => itemIndex === index ? value : item) as [string, string, string])}
+                    isOptional
+                    width="100%"
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* ---- Section: Containers (container mode only) ----------------- */}
         {exerciseType === 'container' && (

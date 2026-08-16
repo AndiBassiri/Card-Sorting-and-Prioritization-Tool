@@ -1,171 +1,107 @@
-/**
- * React hooks wrapping the storage adapter.
- *
- * Each hook uses a simple `useState` + manual refresh pattern. Because
- * localStorage doesn't emit React events, mutations go through a returned
- * `refresh()` callback that callers use after writes. This keeps the hooks
- * simple without requiring a pub/sub system.
- *
- * For cross-component reactivity, Zustand is used in later sub-tasks where
- * needed. These hooks cover local, single-component data needs.
- */
-
-import { useState, useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { storage } from '@/lib/storage'
-import type { Experiment, Card, CardSet, Container, Session, Placement } from '@/lib/models'
 
-// ---------------------------------------------------------------------------
-// useExperiments — all experiments
-// ---------------------------------------------------------------------------
+export const storageQueryKeys = {
+  experiments: ['experiments'] as const,
+  experiment: (id?: string) => ['experiment', id] as const,
+  cardSets: (experimentId?: string) => ['card-sets', experimentId] as const,
+  cards: (experimentId?: string) => ['cards', experimentId] as const,
+  containers: (experimentId?: string) => ['containers', experimentId] as const,
+  sessions: (experimentId?: string) => ['sessions', experimentId] as const,
+  session: (id?: string) => ['session', id] as const,
+  placements: (sessionId?: string) => ['placements', sessionId] as const,
+  placementsForSessions: (sessionIds: string[]) => ['placements-for-sessions', ...sessionIds] as const,
+  participantExperiment: (experimentId?: string) => ['participant-experiment', experimentId] as const,
+}
 
 export function useExperiments() {
-  const [experiments, setExperiments] = useState<Experiment[]>(() =>
-    storage.getExperiments()
-  )
-
-  const refresh = useCallback(() => {
-    setExperiments(storage.getExperiments())
-  }, [])
-
-  return { experiments, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.experiments,
+    queryFn: () => storage.getExperiments(),
+  })
+  return { experiments: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useExperiment — single experiment by id
-// ---------------------------------------------------------------------------
 
 export function useExperiment(id: string | undefined) {
-  const [experiment, setExperiment] = useState<Experiment | null>(() =>
-    id ? storage.getExperiment(id) : null
-  )
-
-  const refresh = useCallback(() => {
-    setExperiment(id ? storage.getExperiment(id) : null)
-  }, [id])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { experiment, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.experiment(id),
+    queryFn: () => storage.getExperiment(id!),
+    enabled: Boolean(id),
+  })
+  return { experiment: query.data ?? null, refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useCardSets — card sets for an experiment
-// ---------------------------------------------------------------------------
 
 export function useCardSets(experimentId: string | undefined) {
-  const [cardSets, setCardSets] = useState<CardSet[]>(() =>
-    experimentId ? storage.getCardSets(experimentId) : []
-  )
-
-  const refresh = useCallback(() => {
-    setCardSets(experimentId ? storage.getCardSets(experimentId) : [])
-  }, [experimentId])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { cardSets, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.cardSets(experimentId),
+    queryFn: () => storage.getCardSets(experimentId!),
+    enabled: Boolean(experimentId),
+  })
+  return { cardSets: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useCards — cards for an experiment
-// ---------------------------------------------------------------------------
 
 export function useCards(experimentId: string | undefined) {
-  const [cards, setCards] = useState<Card[]>(() =>
-    experimentId ? storage.getCards(experimentId) : []
-  )
-
-  const refresh = useCallback(() => {
-    setCards(experimentId ? storage.getCards(experimentId) : [])
-  }, [experimentId])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { cards, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.cards(experimentId),
+    queryFn: () => storage.getCards(experimentId!),
+    enabled: Boolean(experimentId),
+  })
+  return { cards: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useContainers — containers for an experiment
-// ---------------------------------------------------------------------------
 
 export function useContainers(experimentId: string | undefined) {
-  const [containers, setContainers] = useState<Container[]>(() =>
-    experimentId ? storage.getContainers(experimentId) : []
-  )
-
-  const refresh = useCallback(() => {
-    setContainers(experimentId ? storage.getContainers(experimentId) : [])
-  }, [experimentId])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { containers, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.containers(experimentId),
+    queryFn: () => storage.getContainers(experimentId!),
+    enabled: Boolean(experimentId),
+  })
+  return { containers: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useSessions — sessions for an experiment
-// ---------------------------------------------------------------------------
 
 export function useSessions(experimentId: string | undefined) {
-  const [sessions, setSessions] = useState<Session[]>(() =>
-    experimentId ? storage.getSessions(experimentId) : []
-  )
-
-  const refresh = useCallback(() => {
-    setSessions(experimentId ? storage.getSessions(experimentId) : [])
-  }, [experimentId])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { sessions, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.sessions(experimentId),
+    queryFn: () => storage.getSessions(experimentId!),
+    enabled: Boolean(experimentId),
+    refetchInterval: 15_000,
+  })
+  return { sessions: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
-
-// ---------------------------------------------------------------------------
-// useSession — single session by id
-// ---------------------------------------------------------------------------
 
 export function useSession(id: string | undefined) {
-  const [session, setSession] = useState<Session | null>(() =>
-    id ? storage.getSession(id) : null
-  )
-
-  const refresh = useCallback(() => {
-    setSession(id ? storage.getSession(id) : null)
-  }, [id])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { session, refresh }
+  const query = useQuery({
+    queryKey: storageQueryKeys.session(id),
+    queryFn: () => storage.getSession(id!),
+    enabled: Boolean(id),
+  })
+  return { session: query.data ?? null, refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }
 
-// ---------------------------------------------------------------------------
-// usePlacements — placements for a session
-// ---------------------------------------------------------------------------
-
 export function usePlacements(sessionId: string | undefined) {
-  const [placements, setPlacements] = useState<Placement[]>(() =>
-    sessionId ? storage.getPlacements(sessionId) : []
-  )
+  const query = useQuery({
+    queryKey: storageQueryKeys.placements(sessionId),
+    queryFn: () => storage.getPlacements(sessionId!),
+    enabled: Boolean(sessionId),
+  })
+  return { placements: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
+}
 
-  const refresh = useCallback(() => {
-    setPlacements(sessionId ? storage.getPlacements(sessionId) : [])
-  }, [sessionId])
+export function usePlacementsForSessions(sessionIds: string[]) {
+  const stableIds = [...sessionIds].sort()
+  const query = useQuery({
+    queryKey: storageQueryKeys.placementsForSessions(stableIds),
+    queryFn: () => storage.getPlacementsForSessions(stableIds),
+    enabled: stableIds.length > 0,
+  })
+  return { placements: query.data ?? [], refresh: query.refetch, isLoading: query.isLoading, error: query.error }
+}
 
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return { placements, refresh }
+export function useParticipantExperiment(experimentId: string | undefined) {
+  const query = useQuery({
+    queryKey: storageQueryKeys.participantExperiment(experimentId),
+    queryFn: () => storage.getParticipantExperiment(experimentId!),
+    enabled: Boolean(experimentId),
+    retry: false,
+  })
+  return { bundle: query.data ?? null, refresh: query.refetch, isLoading: query.isLoading, error: query.error }
 }

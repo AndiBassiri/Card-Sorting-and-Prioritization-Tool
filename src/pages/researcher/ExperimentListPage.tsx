@@ -17,6 +17,7 @@ const STATUS_COLOR: Record<Experiment['status'], 'gray' | 'blue' | 'purple'> = {
 // ---------------------------------------------------------------------------
 
 function ExperimentCard({ experiment }: { experiment: Experiment }) {
+  const navigate = useNavigate()
   const { cards } = useCards(experiment.id)
   const { sessions } = useSessions(experiment.id)
   const completedSessions = sessions.filter(s => s.status === 'completed').length
@@ -36,6 +37,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
     <ClickableCard
       label={`Open experiment: ${experiment.name}`}
       href={`/experiments/${experiment.id}/overview`}
+      onClick={() => navigate(`/experiments/${experiment.id}/overview`)}
       elevation="low"
       padding={4}
     >
