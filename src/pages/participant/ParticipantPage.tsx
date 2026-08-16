@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { useExperiment, useCards, useContainers, useCardSets } from '@/hooks/useStorage'
+import { useParticipantExperiment } from '@/hooks/useStorage'
 import { storage } from '@/lib/storage'
-import type { Session } from '@/lib/models'
-import ContainerExercise from './ContainerExercise'
+import type { Placement, Session } from '@/lib/models'
+import ContainerExercise, { type ContainerPlacementDraft } from './ContainerExercise'
+import FreeCanvasExercise, { type CanvasPlacementDraft } from './FreeCanvasExercise'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
@@ -20,9 +21,11 @@ type Step = 'email' | 'welcome_back' | 'instructions' | 'exercise' | 'complete'
 function EmailStep({
   experimentName,
   onSubmit,
+  serverError,
 }: {
   experimentName: string
   onSubmit: (email: string) => void
+  serverError?: string | null
 }) {
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +45,7 @@ function EmailStep({
       <div className={styles.card}>
         <h1 className={styles.studyTitle}>{experimentName}</h1>
         <p className={styles.subtitle}>Enter your email to begin</p>
+        {serverError && <p className={styles.bodyText} role="alert">{serverError}</p>}
         <form onSubmit={handleSubmit} className={styles.form} noValidate>
           <TextInput
             label="Email address"
@@ -72,11 +76,13 @@ function WelcomeBackStep({
   isOpen,
   onResume,
   onStartOver,
+  errorMessage,
 }: {
   session: Session
   isOpen: boolean
   onResume: () => void
   onStartOver: () => void
+  errorMessage?: string | null
 }) {
   const [confirmingStartOver, setConfirmingStartOver] = useState(false)
   const isCompleted = session.status === 'completed'
@@ -85,6 +91,7 @@ function WelcomeBackStep({
     <div className={styles.centeredPage}>
       <div className={styles.card}>
         <h1 className={styles.welcomeTitle}>Welcome back</h1>
+        {errorMessage && <p className={styles.bodyText} role="alert">{errorMessage}</p>}
 
         {isCompleted ? (
           <>
@@ -139,23 +146,30 @@ function WelcomeBackStep({
 function InstructionsStep({
   experimentName,
   instructions,
+  isFreeCanvas,
   onBegin,
+  errorMessage,
 }: {
   experimentName: string
   instructions: string | null
+  isFreeCanvas: boolean
   onBegin: () => void
+  errorMessage?: string | null
 }) {
   return (
     <div className={styles.centeredPage}>
       <div className={styles.card}>
         <h1 className={styles.studyTitle}>{experimentName}</h1>
+        {errorMessage && <p className={styles.bodyText} role="alert">{errorMessage}</p>}
         {instructions ? (
           <div className={styles.instructionsBox}>
             <p className={styles.instructionsText}>{instructions}</p>
           </div>
         ) : (
           <p className={styles.bodyText}>
-            Sort the cards into the categories that best reflect your priorities.
+            {isFreeCanvas
+              ? 'Arrange every card on the canvas to show how the items relate to one another.'
+              : 'Sort the cards into the categories that best reflect your priorities.'}
           </p>
         )}
         <Button label="Begin exercise" variant="primary" onClick={onBegin} />
@@ -171,10 +185,12 @@ function CompleteStep({
   cardCount,
   isOpen,
   onStartOver,
+  errorMessage,
 }: {
   cardCount: number
   isOpen: boolean
   onStartOver: () => void
+  errorMessage?: string | null
 }) {
   const [confirmingStartOver, setConfirmingStartOver] = useState(false)
 
@@ -183,6 +199,7 @@ function CompleteStep({
       <div className={styles.card}>
         <div className={styles.completeIcon} aria-hidden="true">✓</div>
         <h1 className={styles.welcomeTitle}>Thank you!</h1>
+        {errorMessage && <p className={styles.bodyText} role="alert">{errorMessage}</p>}
         <p className={styles.bodyText}>
           Your response has been saved. You sorted {cardCount} cards.
         </p>
@@ -227,14 +244,41 @@ function ClosedStep({ experimentName }: { experimentName: string }) {
 // ---------------------------------------------------------------------------
 export default function ParticipantPage() {
   const { experimentId } = useParams<{ experimentId: string }>()
-  const { experiment } = useExperiment(experimentId)
-  const { cards } = useCards(experimentId)
-  const { containers } = useContainers(experimentId)
-  const { cardSets } = useCardSets(experimentId)
+  const { bundle, isLoading } = useParticipantExperiment(experimentId)
 
   const [step, setStep] = useState<Step>('email')
   const [session, setSession] = useState<Session | null>(null)
+  const [participantEmail, setParticipantEmail] = useState('')
+  const [placements, setPlacements] = useState<Placement[]>([])
+  const placementsRef = useRef<Placement[]>([])
   const [activeSetIndex, setActiveSetIndex] = useState(0)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const activeExperimentId = useRef(experimentId)
+
+  useEffect(() => {
+    if (activeExperimentId.current === experimentId) return
+    activeExperimentId.current = experimentId
+    setStep('email')
+    setSession(null)
+    setParticipantEmail('')
+    setPlacements([])
+    placementsRef.current = []
+    setActiveSetIndex(0)
+    setActionError(null)
+  }, [experimentId])
+
+  function applySessionBundle(next: { session: Session; placements: Placement[] }) {
+    setSession(next.session)
+    setPlacements(next.placements)
+    placementsRef.current = next.placements
+  }
+
+  if (isLoading) return null
+
+  const experiment = bundle?.experiment ?? null
+  const cards = bundle?.cards ?? []
+  const containers = bundle?.containers ?? []
+  const cardSets = bundle?.cardSets ?? []
 
   if (!experiment) {
     return (
@@ -252,91 +296,112 @@ export default function ParticipantPage() {
   const isOpen = experiment.status === 'open'
 
   // ---- Email submission --------------------------------------------------
-  function handleEmailSubmit(email: string) {
+  async function handleEmailSubmit(email: string) {
     if (!experimentId) return
-    const existingSession = storage.getSessionByEmail(experimentId, email)
-
-    if (existingSession) {
-      setSession(existingSession)
-      if (!isOpen) {
-        // Closed experiment: only show complete or a closed message
-        if (existingSession.status === 'completed') {
-          setStep('complete')
-        } else {
-          setStep('email') // stay — closed notice handled via experiment status
-        }
-      } else if (existingSession.status === 'completed') {
-        setStep('welcome_back')
-      } else if (existingSession.status === 'in_progress' || existingSession.status === 'pending') {
-        setStep('welcome_back')
-      }
-    } else {
-      if (!isOpen) {
-        // Don't create sessions for closed experiments
-        return
-      }
-      const newSession = storage.upsertSessionForEmail(experimentId, email)
-      setSession(newSession)
-      setStep('instructions')
+    setActionError(null)
+    try {
+      const opened = await storage.openParticipantSession(experimentId, email)
+      setParticipantEmail(email.trim().toLowerCase())
+      applySessionBundle(opened)
+      if (opened.is_new) setStep('instructions')
+      else setStep('welcome_back')
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to open this response.')
     }
   }
 
   // ---- Resume ------------------------------------------------------------
-  function handleResume() {
-    if (!session) return
-    if (session.status === 'pending') {
-      storage.updateSessionStatus(session.id, 'in_progress', {
-        started_at: new Date().toISOString(),
-      })
-      setSession({ ...session, status: 'in_progress', started_at: new Date().toISOString() })
+  async function handleResume() {
+    if (!session || !experimentId) return
+    setActionError(null)
+    try {
+      if (session.status === 'pending') {
+        applySessionBundle(await storage.saveParticipantProgress(
+          experimentId,
+          participantEmail,
+          session.id,
+          [],
+        ))
+      }
+      setStep('exercise')
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to resume this response.')
     }
-    setStep('exercise')
   }
 
   // ---- Start over --------------------------------------------------------
-  function handleStartOver() {
-    if (!session) return
-    storage.deleteAllPlacementsForSession(session.id)
-    // Reset the session by saving it directly with cleared completed_at
-    const now = new Date().toISOString()
-    const resetSession = {
-      ...session,
-      status: 'in_progress' as const,
-      started_at: now,
-      completed_at: null,
+  async function handleStartOver() {
+    if (!session || !experimentId) return
+    setActionError(null)
+    try {
+      applySessionBundle(await storage.restartParticipantSession(
+        experimentId,
+        participantEmail,
+        session.id,
+      ))
+      setActiveSetIndex(0)
+      setStep('exercise')
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to restart this response.')
     }
-    storage.saveSession(resetSession)
-    setSession(resetSession)
-    setStep('exercise')
   }
 
   // ---- Begin (from instructions) ----------------------------------------
-  function handleBegin() {
-    if (!session) return
-    const now = new Date().toISOString()
-    storage.updateSessionStatus(session.id, 'in_progress', { started_at: now })
-    setSession({ ...session, status: 'in_progress', started_at: now })
-    setStep('exercise')
+  async function handleBegin() {
+    await handleResume()
   }
 
   // ---- Complete ----------------------------------------------------------
-  function handleComplete() {
-    if (!session) return
-    const now = new Date().toISOString()
-    storage.updateSessionStatus(session.id, 'completed', { completed_at: now })
-    setSession({ ...session, status: 'completed', completed_at: now })
-    setStep('complete')
+  async function handleComplete() {
+    if (!session || !experimentId) return
+    setActionError(null)
+    try {
+      applySessionBundle(await storage.completeParticipantSession(
+        experimentId,
+        participantEmail,
+        session.id,
+      ))
+      setStep('complete')
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to submit this response.')
+      throw error
+    }
   }
 
   // ---- Set complete (advance to next set, or finish if last) -------------
-  function handleSetComplete() {
+  async function handleSetComplete() {
     const sortedSets = [...cardSets].sort((a, b) => a.order - b.order)
     const isLastSet = activeSetIndex >= sortedSets.length - 1
     if (isLastSet) {
-      handleComplete()
+      await handleComplete()
     } else {
       setActiveSetIndex(prev => prev + 1)
     }
+  }
+
+  async function persistDrafts(drafts: Array<ContainerPlacementDraft | CanvasPlacementDraft>) {
+    if (!session || !experimentId) return
+    const now = new Date().toISOString()
+    const patch = drafts.map(draft => {
+      const existing = placementsRef.current.find(item => item.card_id === draft.card_id)
+      return {
+        id: existing?.id ?? crypto.randomUUID(),
+        session_id: session.id,
+        card_id: draft.card_id,
+        container_id: 'container_id' in draft ? draft.container_id : null,
+        rank: 'rank' in draft ? draft.rank : null,
+        x: 'x' in draft ? draft.x : null,
+        y: 'y' in draft ? draft.y : null,
+        updated_at: now,
+      } satisfies Placement
+    })
+    const saved = await storage.saveParticipantProgress(
+      experimentId,
+      participantEmail,
+      session.id,
+      patch,
+    )
+    applySessionBundle(saved)
   }
 
   // ---- Closed experiment: show form but block creation -------------------
@@ -350,6 +415,7 @@ export default function ParticipantPage() {
         <EmailStep
           experimentName={experiment.name}
           onSubmit={handleEmailSubmit}
+          serverError={actionError}
         />
       )
 
@@ -360,6 +426,7 @@ export default function ParticipantPage() {
           isOpen={isOpen}
           onResume={handleResume}
           onStartOver={handleStartOver}
+          errorMessage={actionError}
         />
       )
 
@@ -368,7 +435,9 @@ export default function ParticipantPage() {
         <InstructionsStep
           experimentName={experiment.name}
           instructions={experiment.participant_instructions}
+          isFreeCanvas={experiment.exercise_type === 'free_canvas'}
           onBegin={handleBegin}
+          errorMessage={actionError}
         />
       )
 
@@ -405,20 +474,22 @@ export default function ParticipantPage() {
           )}
           <ContainerExercise
             key={activeSet?.id ?? 'default'}
-            session={session!}
             cards={exerciseCards}
             containers={exerciseContainers}
-            onSetComplete={hasMultipleSets && activeSetIndex < sortedSets.length - 1 ? handleSetComplete : undefined}
+            initialPlacements={placements}
+            onSave={persistDrafts}
+            onSetComplete={handleSetComplete}
           />
         </div>
       ) : (
-        // Free canvas placeholder
-        <div className={styles.centeredPage}>
-          <div className={styles.card}>
-            <p>Free canvas mode coming soon.</p>
-            <Button label="Submit" variant="primary" onClick={handleComplete} />
-          </div>
-        </div>
+        <FreeCanvasExercise
+          key={activeSet?.id ?? 'default'}
+          experiment={experiment}
+          cards={exerciseCards}
+          placements={placements.filter(item => exerciseCards.some(card => card.id === item.card_id))}
+          onSave={persistDrafts}
+          onSetComplete={handleSetComplete}
+        />
       )
     }
 
@@ -428,6 +499,7 @@ export default function ParticipantPage() {
           cardCount={cards.length}
           isOpen={isOpen}
           onStartOver={handleStartOver}
+          errorMessage={actionError}
         />
       )
   }

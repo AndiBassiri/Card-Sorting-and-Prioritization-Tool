@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { v4 as uuidv4 } from 'uuid'
 import { storage } from '@/lib/storage'
-import { useCards, useCardSets } from '@/hooks/useStorage'
+import { useCards, useCardSets, useSessions } from '@/hooks/useStorage'
 import type { Card, CardSet } from '@/lib/models'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -103,12 +103,12 @@ function AddCardForm({
   experimentId,
   setId,
   nextOrder,
-  onAdded,
+  onAdd,
 }: {
   experimentId: string
   setId: string | null
   nextOrder: number
-  onAdded: () => void
+  onAdd: (card: Card) => void
 }) {
   const [label, setLabel] = useState('')
   const [description, setDescription] = useState('')
@@ -117,7 +117,7 @@ function AddCardForm({
   function handleAdd() {
     if (!label.trim()) return
     const now = new Date().toISOString()
-    storage.saveCard({
+    onAdd({
       id: uuidv4(),
       experiment_id: experimentId,
       set_id: setId,
@@ -129,7 +129,6 @@ function AddCardForm({
     })
     setLabel('')
     setDescription('')
-    onAdded()
     // Keep form open so researcher can add multiple
   }
 
@@ -342,6 +341,9 @@ export default function ExperimentCardsPage() {
   const { experimentId } = useParams<{ experimentId: string }>()
   const { cards, refresh: refreshCards } = useCards(experimentId)
   const { cardSets, refresh: refreshSets } = useCardSets(experimentId)
+  const { sessions, refresh: refreshSessions } = useSessions(experimentId)
+  const [confirmingReset, setConfirmingReset] = useState(false)
+  const pendingStructuralChange = useRef<(() => Promise<void>) | null>(null)
 
   // null = show all cards; a set id = filter to that set
   const [activeSetId, setActiveSetId] = useState<string | null>(null)
@@ -352,20 +354,49 @@ export default function ExperimentCardsPage() {
 
   const sorted = [...filteredCards].sort((a, b) => a.order - b.order)
 
+  function requestStructuralChange(change: () => Promise<void>) {
+    if (sessions.length === 0) {
+      void change()
+      return
+    }
+    pendingStructuralChange.current = change
+    setConfirmingReset(true)
+  }
+
+  async function confirmStructuralChange() {
+    if (!experimentId || !pendingStructuralChange.current) return
+    await storage.resetResponsesForExperiment(experimentId)
+    await pendingStructuralChange.current()
+    pendingStructuralChange.current = null
+    setConfirmingReset(false)
+    await refreshSessions()
+  }
+
   function handleSave(updated: Card) {
+    requestStructuralChange(async () => {
     const now = new Date().toISOString()
-    storage.saveCard({ ...updated, created_at: updated.created_at ?? now })
-    const exp = experimentId ? storage.getExperiment(experimentId) : null
-    if (exp) storage.saveExperiment({ ...exp, updated_at: now })
-    refreshCards()
+    await storage.saveCard({ ...updated, created_at: updated.created_at ?? now })
+    const exp = experimentId ? await storage.getExperiment(experimentId) : null
+    if (exp) await storage.saveExperiment({ ...exp, updated_at: now })
+    await refreshCards()
+    })
   }
 
   function handleDelete(id: string) {
-    storage.deleteCard(id)
+    requestStructuralChange(async () => {
+    await storage.deleteCard(id)
     const now = new Date().toISOString()
-    const exp = experimentId ? storage.getExperiment(experimentId) : null
-    if (exp) storage.saveExperiment({ ...exp, updated_at: now })
-    refreshCards()
+    const exp = experimentId ? await storage.getExperiment(experimentId) : null
+    if (exp) await storage.saveExperiment({ ...exp, updated_at: now })
+    await refreshCards()
+    })
+  }
+
+  function handleAddCard(card: Card) {
+    requestStructuralChange(async () => {
+      await storage.saveCard(card)
+      await refreshCards()
+    })
   }
 
   function handleCreateSet(name: string) {
@@ -379,27 +410,28 @@ export default function ExperimentCardsPage() {
       order: cardSets.length,
       created_at: now,
     }
-    storage.saveCardSet(newSet)
-    refreshSets()
-    setActiveSetId(newSet.id)
+    requestStructuralChange(async () => {
+      await storage.saveCardSet(newSet)
+      await refreshSets()
+      setActiveSetId(newSet.id)
+    })
   }
 
-  function handleUpdateSet(updated: CardSet) {
-    storage.saveCardSet(updated)
-    refreshSets()
+  async function handleUpdateSet(updated: CardSet) {
+    await storage.saveCardSet(updated)
+    await refreshSets()
   }
 
   function handleDeleteSet(set: CardSet) {
     if (!experimentId) return
-    // Unassign all cards that belonged to this set (containers are not set-scoped)
-    const setCards = cards.filter(c => c.set_id === set.id)
-    for (const card of setCards) {
-      storage.saveCard({ ...card, set_id: null })
-    }
-    storage.deleteCardSet(set.id, experimentId)
-    refreshSets()
-    refreshCards()
-    if (activeSetId === set.id) setActiveSetId(null)
+    requestStructuralChange(async () => {
+      const setCards = cards.filter(c => c.set_id === set.id)
+      await storage.saveCards(setCards.map(card => ({ ...card, set_id: null })))
+      await storage.deleteCardSet(set.id, experimentId)
+      await refreshSets()
+      await refreshCards()
+      if (activeSetId === set.id) setActiveSetId(null)
+    })
   }
 
   const totalCount = cards.length
@@ -452,7 +484,19 @@ export default function ExperimentCardsPage() {
           experimentId={experimentId}
           setId={activeSetId}
           nextOrder={cards.length}
-          onAdded={refreshCards}
+          onAdd={handleAddCard}
+        />
+      )}
+      {confirmingReset && (
+        <ConfirmModal
+          title="Reset responses and continue?"
+          message={`This structural change will permanently delete all ${sessions.length} recorded ${sessions.length === 1 ? 'response' : 'responses'} before it is applied.`}
+          confirmLabel="Reset responses and continue"
+          onConfirm={() => void confirmStructuralChange()}
+          onCancel={() => {
+            pendingStructuralChange.current = null
+            setConfirmingReset(false)
+          }}
         />
       )}
     </div>

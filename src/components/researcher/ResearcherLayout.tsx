@@ -8,8 +8,8 @@ export default function ResearcherLayout() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()
     navigate('/login', { replace: true })
   }
 

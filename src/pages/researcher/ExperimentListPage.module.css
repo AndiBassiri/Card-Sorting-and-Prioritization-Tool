@@ -77,6 +77,14 @@
   gap: var(--space-3);
 }
 
+/* ClickableCard renders a full-card link beneath its presentation content. */
+.cardHeader,
+.cardDescription,
+.cardMeta,
+.cardFooter {
+  pointer-events: none;
+}
+
 .cardTitle {
   font-size: var(--font-size-md);
   font-weight: 600;

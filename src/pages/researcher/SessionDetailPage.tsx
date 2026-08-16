@@ -1,8 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { Button } from '@astryxdesign/core/Button'
 import { Token } from '@astryxdesign/core/Token'
-import { useSession, useCards, useContainers, usePlacements, useExperiment } from '@/hooks/useStorage'
+import { useSession, useCards, useCardSets, useContainers, usePlacements, useExperiment } from '@/hooks/useStorage'
 import styles from './SessionDetailPage.module.css'
+import FreeCanvasReplay from './FreeCanvasReplay'
 
 const SESSION_COLOR: Record<string, 'green' | 'blue' | 'gray'> = {
   completed: 'green',
@@ -40,6 +41,7 @@ export default function SessionDetailPage() {
   const { session } = useSession(sessionId)
   const { experiment } = useExperiment(experimentId)
   const { cards } = useCards(experimentId)
+  const { cardSets } = useCardSets(experimentId)
   const { containers } = useContainers(experimentId)
   const { placements } = usePlacements(sessionId)
 
@@ -111,12 +113,19 @@ export default function SessionDetailPage() {
         </div>
         <div className={styles.metaRow}>
           <dt>Cards placed</dt>
-          <dd>{placements.filter(p => p.container_id).length} of {cards.length}</dd>
+          <dd>{placements.filter(p => experiment.exercise_type === 'free_canvas' ? p.x != null && p.y != null : p.container_id != null).length} of {cards.length}</dd>
         </div>
       </dl>
 
       {/* Read-only arrangement replay */}
-      <div className={styles.replay}>
+      {experiment.exercise_type === 'free_canvas' ? (
+        <FreeCanvasReplay
+          experiment={experiment}
+          cards={cards}
+          cardSets={cardSets}
+          placements={placements}
+        />
+      ) : <div className={styles.replay}>
         {sortedContainers.map(container => {
           const placed = cardsByContainer.get(container.id) ?? []
           return (
@@ -177,7 +186,7 @@ export default function SessionDetailPage() {
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

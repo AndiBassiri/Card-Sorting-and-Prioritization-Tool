@@ -1,73 +1,89 @@
 import type {
-  Experiment,
   Card,
   CardSet,
   Container,
-  Session,
-  Placement,
+  Experiment,
   ExperimentStatus,
+  Placement,
+  Session,
   SessionStatus,
 } from '@/lib/models'
 
-// ---------------------------------------------------------------------------
-// StorageAdapter interface
-// ---------------------------------------------------------------------------
-// All implementations must fulfill this contract.
-// LocalStorageAdapter is the default; a Supabase adapter can be swapped in
-// without touching any UI code.
-// ---------------------------------------------------------------------------
+export interface ParticipantExperimentBundle {
+  experiment: Experiment
+  cardSets: CardSet[]
+  cards: Card[]
+  containers: Container[]
+}
+
+export interface ParticipantSessionBundle {
+  session: Session
+  placements: Placement[]
+  is_new?: boolean
+}
 
 export interface StorageAdapter {
-  // ---- Experiments -------------------------------------------------------
-  getExperiments(): Experiment[]
-  getExperiment(id: string): Experiment | null
-  saveExperiment(experiment: Experiment): void
-  deleteExperiment(id: string): void
-  setExperimentStatus(id: string, status: ExperimentStatus): void
+  getExperiments(): Promise<Experiment[]>
+  getExperiment(id: string): Promise<Experiment | null>
+  saveExperiment(experiment: Experiment): Promise<void>
+  deleteExperiment(id: string): Promise<void>
+  setExperimentStatus(id: string, status: ExperimentStatus): Promise<void>
 
-  // ---- Card sets ---------------------------------------------------------
-  getCardSets(experimentId: string): CardSet[]
-  saveCardSet(set: CardSet): void
-  deleteCardSet(id: string, experimentId: string): void
+  getCardSets(experimentId: string): Promise<CardSet[]>
+  saveCardSet(set: CardSet): Promise<void>
+  deleteCardSet(id: string, experimentId: string): Promise<void>
 
-  // ---- Cards -------------------------------------------------------------
-  getCards(experimentId: string): Card[]
-  getCard(id: string): Card | null
-  saveCard(card: Card): void
-  saveCards(cards: Card[]): void
-  deleteCard(id: string): void
-  deleteCardsForExperiment(experimentId: string): void
+  getCards(experimentId: string): Promise<Card[]>
+  getCard(id: string): Promise<Card | null>
+  saveCard(card: Card): Promise<void>
+  saveCards(cards: Card[]): Promise<void>
+  deleteCard(id: string): Promise<void>
+  deleteCardsForExperiment(experimentId: string): Promise<void>
 
-  // ---- Containers --------------------------------------------------------
-  getContainers(experimentId: string): Container[]
-  getContainer(id: string): Container | null
-  saveContainer(container: Container): void
-  saveContainers(containers: Container[]): void
-  deleteContainer(id: string): void
-  deleteContainersForExperiment(experimentId: string): void
+  getContainers(experimentId: string): Promise<Container[]>
+  getContainer(id: string): Promise<Container | null>
+  saveContainer(container: Container): Promise<void>
+  saveContainers(containers: Container[]): Promise<void>
+  deleteContainer(id: string): Promise<void>
+  deleteContainersForExperiment(experimentId: string): Promise<void>
 
-  // ---- Sessions ----------------------------------------------------------
-  getSessions(experimentId: string): Session[]
-  getSession(id: string): Session | null
-  /**
-   * Look up an existing session by (experimentId, email).
-   * Returns null if no session exists for that email.
-   */
-  getSessionByEmail(experimentId: string, email: string): Session | null
-  /**
-   * Create-or-return: if a session already exists for (experimentId, email),
-   * return it unchanged. Otherwise create a new pending session and return it.
-   * Idempotent — calling twice with the same args returns the same session.
-   */
-  upsertSessionForEmail(experimentId: string, email: string): Session
-  saveSession(session: Session): void
-  updateSessionStatus(id: string, status: SessionStatus, timestamps?: { started_at?: string; completed_at?: string }): void
-  deleteSession(id: string): void
+  getSessions(experimentId: string): Promise<Session[]>
+  getSession(id: string): Promise<Session | null>
+  getSessionByEmail(experimentId: string, email: string): Promise<Session | null>
+  upsertSessionForEmail(experimentId: string, email: string): Promise<Session>
+  saveSession(session: Session): Promise<void>
+  updateSessionStatus(
+    id: string,
+    status: SessionStatus,
+    timestamps?: { started_at?: string; completed_at?: string | null },
+  ): Promise<void>
+  deleteSession(id: string): Promise<void>
+  resetResponsesForExperiment(experimentId: string): Promise<void>
 
-  // ---- Placements --------------------------------------------------------
-  getPlacements(sessionId: string): Placement[]
-  getPlacement(id: string): Placement | null
-  savePlacement(placement: Placement): void
-  deletePlacement(id: string): void
-  deleteAllPlacementsForSession(sessionId: string): void
+  getPlacements(sessionId: string): Promise<Placement[]>
+  getPlacementsForSessions(sessionIds: string[]): Promise<Placement[]>
+  getPlacement(id: string): Promise<Placement | null>
+  savePlacement(placement: Placement): Promise<void>
+  savePlacements(placements: Placement[]): Promise<void>
+  deletePlacement(id: string): Promise<void>
+  deleteAllPlacementsForSession(sessionId: string): Promise<void>
+
+  getParticipantExperiment(experimentId: string): Promise<ParticipantExperimentBundle | null>
+  openParticipantSession(experimentId: string, email: string): Promise<ParticipantSessionBundle>
+  saveParticipantProgress(
+    experimentId: string,
+    email: string,
+    sessionId: string,
+    placements: Placement[],
+  ): Promise<ParticipantSessionBundle>
+  restartParticipantSession(
+    experimentId: string,
+    email: string,
+    sessionId: string,
+  ): Promise<ParticipantSessionBundle>
+  completeParticipantSession(
+    experimentId: string,
+    email: string,
+    sessionId: string,
+  ): Promise<ParticipantSessionBundle>
 }

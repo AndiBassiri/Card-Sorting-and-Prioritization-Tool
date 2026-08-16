@@ -34,13 +34,13 @@ export default function ExperimentOverviewPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  function handleToggleStatus() {
+  async function handleToggleStatus() {
     if (!experiment) return
     setStatusSaving(true)
     const next: ExperimentStatus =
       experiment.status === 'open' ? 'closed' : 'open'
-    storage.setExperimentStatus(experiment.id, next)
-    refresh()
+    await storage.setExperimentStatus(experiment.id, next)
+    await refresh()
     setStatusSaving(false)
   }
 

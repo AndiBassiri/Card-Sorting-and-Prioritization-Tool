@@ -47,12 +47,11 @@ export default function ExperimentSessionsPage() {
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   )
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!pendingDelete) return
-    storage.deleteAllPlacementsForSession(pendingDelete.id)
-    storage.deleteSession(pendingDelete.id)
+    await storage.deleteSession(pendingDelete.id)
     setPendingDelete(null)
-    refresh()
+    await refresh()
   }
 
   return (

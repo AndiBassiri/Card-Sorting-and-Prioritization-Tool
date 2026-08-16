@@ -22,26 +22,19 @@ function StatusBadge({ status }: { status: string }) {
 export default function ExperimentLayout() {
   const { experimentId } = useParams<{ experimentId: string }>()
   const navigate = useNavigate()
-  const { experiment } = useExperiment(experimentId)
+  const { experiment, isLoading } = useExperiment(experimentId)
   const { sessions } = useSessions(experimentId)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  if (isLoading) return null
 
   if (!experiment) {
     return <Navigate to="/experiments" replace />
   }
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!experimentId) return
-    storage.deleteCardsForExperiment(experimentId)
-    storage.deleteContainersForExperiment(experimentId)
-    for (const set of storage.getCardSets(experimentId)) {
-      storage.deleteCardSet(set.id, experimentId)
-    }
-    for (const session of storage.getSessions(experimentId)) {
-      storage.deleteAllPlacementsForSession(session.id)
-      storage.deleteSession(session.id)
-    }
-    storage.deleteExperiment(experimentId)
+    await storage.deleteExperiment(experimentId)
     navigate('/experiments', { replace: true })
   }
 
